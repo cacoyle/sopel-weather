@@ -13,13 +13,14 @@ class WZ:
     def __init__(
             self,
             here_url,
+            here_api_key,
             here_app_id,
             here_app_code,
             darksky_url,
             darksky_key
     ):
 
-        self.here = here.Here(here_url, here_app_id, here_app_code)
+        self.here = here.Here(here_url, here_api_key, here_app_id, here_app_code)
         self.darksky = darksky.DarkSky(darksky_url, darksky_key)
 
     def __short(self, url):
@@ -53,13 +54,13 @@ class WZ:
 
         location = self.here.location(text)
 
-        gps_loc = location["Location"]["NavigationPosition"][-1]
-        city = location["Location"]["Address"]["City"]
-        state = location["Location"]["Address"]["State"]
+        gps_loc = location["position"]
+        city = location["address"]["city"]
+        state = location["address"]["stateCode"]
 
         weather = self.darksky.get(
-            gps_loc['Latitude'],
-            gps_loc['Longitude']
+            gps_loc['lat'],
+            gps_loc['lng']
         )
 
         return(city, state, weather)
@@ -113,10 +114,11 @@ class WZ:
             f"Today's Forecast: {forecast_data[0]['summary']}"
         )
         if 'alerts' in weather:
-            result += " | Alerts: "
             seen = set()
             alerts = [x for x in weather['alerts'] if x['uri'] not in seen and not seen.add(x['uri'])]
-            result += ', '.join([x['title'] + ' ' + self.__short(x['uri']) for x in alerts])
+            if alerts:
+                result += " | Alerts: "
+                result += ', '.join([x['title'] + ' ' + self.__short(x['uri']) for x in alerts])
         return result
 
     def get_hourly(self, city, state, weather, hours):
