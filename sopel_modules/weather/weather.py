@@ -4,11 +4,15 @@ from sopel import web
 from .wz import WZ
 from .utils import geoip_lookup
 
+from json.decoder import JSONDecodeError
+
 import sopel.module
 import socket
 
 class WeatherSection(StaticSection):
     here_url = ValidatedAttribute('here_url', default="https://geocoder.api.here.com/6.2/geocode.json")
+    here_api_key = ValidatedAttribute('here_api_key', default=None)
+    here_app_id = ValidatedAttribute('here_app_id', default=None)
     here_app_id = ValidatedAttribute('here_app_id', default=None)
     here_app_code = ValidatedAttribute('here_app_code', default=None)
     darksky_url = ValidatedAttribute("darksky_url", default="https://api.darksky.net/forecast")
@@ -17,6 +21,7 @@ class WeatherSection(StaticSection):
 def configure(config):
     config.define_section('weather', WeatherSection, validate=False)
     config.weather.configure_setting('here_url', 'here.com api url')
+    config.weather.configure_setting('here_api_key', 'here.com api key')
     config.weather.configure_setting('here_app_id', 'here.com app id')
     config.weather.configure_setting('here_app_code', 'here.com app code')
     config.weather.configure_setting('darksky_url', 'darksky.com api url')
@@ -44,6 +49,7 @@ def weather(bot, trigger, **kwargs):
     if not msg:
         wz = WZ(
             bot.config.weather.here_url,
+            bot.config.weather.here_api_key,
             bot.config.weather.here_app_id,
             bot.config.weather.here_app_code,
             bot.config.weather.darksky_url,
@@ -57,7 +63,10 @@ def weather(bot, trigger, **kwargs):
             addr = socket.gethostbyname(trigger.host.strip())
             geozip = geoip_lookup(addr)
             if geozip.postal.code:
-                msg = wz.get(geozip.postal.code, **kwargs)
+                try:
+                    msg = wz.get(geozip.postal.code, **kwargs)
+                except JSONDecodeError:
+                    msg = f"{trigger.nick}: Malformed response from darksky, please check https://status.darksky.net/"
             else:
                 msg = f"Sorry {trigger.nick}, I can't figure out where you are"
         else:
